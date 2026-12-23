@@ -20,22 +20,24 @@ loggetta inspect
 loggetta plan Qwen/Qwen3-30B-A3B --seq 2048
 ```
 
-**One install. Check the machine, plan a supported training run, and keep the results.**
-New in [Loggetta 0.7.0](https://github.com/pjordanandrsn/loggetta/blob/main/CHANGELOG.md): a first install now ends trained or with a named refusal. `loggetta inspect --torch-index` names the torch build for your NVIDIA driver before torch is installed, and a machine without a working C compiler is refused by name before any download.
+Before installing PyTorch, run `loggetta inspect --torch-index` to find a build for your NVIDIA driver. [Check model support](https://github.com/pjordanandrsn/loggetta/blob/v0.7.0/PYPI.md#models) or [train on your own data](https://github.com/pjordanandrsn/loggetta/blob/v0.7.0/docs/TRAINING.md).
 
-| Project | What it does |
-| :--- | :--- |
-| [**Loggetta**](https://github.com/pjordanandrsn/loggetta) | Plans MoE training for your hardware and records what ran. |
-| [**experts4bit-qlora**](https://github.com/pjordanandrsn/experts4bit-qlora) | Fine-tunes and serves large MoEs using GPU memory, RAM, and SSD storage. |
-| [**grouped-nf4-gemm**](https://github.com/pjordanandrsn/grouped-nf4-gemm) | Runs expert math directly on packed 4-bit weights. |
+| Project | What it does | Release |
+| :--- | :--- | :--- |
+| [**Loggetta**](https://github.com/pjordanandrsn/loggetta) | Plan and run Mixture-of-Experts fine-tuning on one GPU: check the machine, fit the model, and keep a report of each run. | [0.7.0](https://pypi.org/project/loggetta/0.7.0/) |
+| [**experts4bit-qlora**](https://github.com/pjordanandrsn/experts4bit-qlora) | Fine-tune and serve large Mixture-of-Experts models on one GPU, with 4-bit experts in GPU memory, RAM or SSD. | [0.60.0](https://pypi.org/project/experts4bit-qlora/0.60.0/) |
+| [**grouped-nf4-gemm**](https://github.com/pjordanandrsn/grouped-nf4-gemm) | 4-bit GPU kernels that compute directly on packed Mixture-of-Experts weights, for training and inference. | [0.52.0](https://pypi.org/project/grouped-nf4-gemm/0.52.0/) |
 
-## Results worth a look
+## What fits on a single GPU?
 
-- **Unsloth spends 1.92× e4b's GPU time per training step** on Qwen3-30B-A3B / RTX 5090, and 2.80× its wall-clock time on an AMD EPYC 7713 host: matched work and software, comparable held-out loss. Unsloth peaked lower (24.27 vs 26.16 GB). [Benchmark](https://github.com/pjordanandrsn/experts4bit-qlora/blob/main/bench/h2h-2026-10-02/tc1/RESULTS-tc1-pos69.md). Earlier wall-clock readings, before e4b's current defaults: 2.352× and 2.468×.
-- **120B QLoRA experiment at 9.82 GB peak VRAM**, using host memory. All 144 frozen expert tensors stayed byte-identical after training. [Native-MXFP4 experiment](https://github.com/pjordanandrsn/grouped-nf4-gemm/blob/main/docs/mxfp4/RESULTS-mxfp4-train.md).
-- **Long 4,096-token rows:** Unsloth spends 1.160× e4b's GPU time per step on an RTX 5090; the wall-clock ratio varies with the host (1.287–1.773×). [Latest result and limits](https://github.com/pjordanandrsn/experts4bit-qlora/blob/main/bench/h2h-2026-10-02/tc1/RESULTS-tc1-pos68.md).
+- **Qwen3-30B-A3B on a 12 GB RTX A2000.** With frozen experts in host RAM, one 20-step run peaked at **10.463 GB** of GPU memory. Micro-batch 1 with eight accumulation steps fit. Micro-batch 2 ran out of memory on the shared card. [Setup and limits](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/bench/h2h-2026-10-02/tc3/RESULTS-tc3-a2000-vs-tc1.md)
+- **gpt-oss-120b on an L40S.** A separate QLoRA experiment kept native MXFP4 weights in host RAM and peaked at **9.82 GB** of GPU memory. All 144 frozen expert tensors stayed byte-identical. [Experiment](https://github.com/pjordanandrsn/grouped-nf4-gemm/blob/v0.52.0/docs/mxfp4/RESULTS-mxfp4-train.md)
 
-I publish the hardware, code, controls, and failed tests alongside the wins. [Evidence and current status](https://cerinamroth.com/research/)
+## GPU time and elapsed time
+
+In [matched Qwen3-30B-A3B QLoRA runs](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/README.md#what-is-measured) on an RTX 5090, Unsloth used **1.953×** as much GPU kernel time per training step as experts4bit-qlora (e4b). The wall-time ratio was **2.803×** on an AMD EPYC 7713 host. Held-out loss was comparable. Unsloth used less peak GPU memory (24.27 GB vs 26.16 GB).
+
+The October test used 2,048 tokens, micro-batch 2 and four accumulation steps. Both frameworks used the same fp32 adapters, initialization, tokens and software stack. The ratios compare medians of two runs per framework. On a different host with packed 4,096-token rows, the kernel-time ratio was **1.161×** and the wall-time ratio was **1.472×**. [How the timings were corrected](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/bench/tc1/am81-rederive/REDERIVE-REPORT.md) · [Research notes](https://cerinamroth.com/research/)
 
 ## Fixes merged upstream
 
