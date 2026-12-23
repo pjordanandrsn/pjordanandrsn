@@ -31,13 +31,13 @@ Before installing PyTorch, run `loggetta inspect --torch-index` to find a build 
 ## What fits on a single GPU?
 
 - **Qwen3-30B-A3B on a 12 GB RTX A2000.** With frozen experts in host RAM, one 20-step run peaked at **10.463 GB** of GPU memory. Micro-batch 1 with eight accumulation steps fit. Micro-batch 2 ran out of memory on the shared card. [Setup and limits](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/bench/h2h-2026-10-02/tc3/RESULTS-tc3-a2000-vs-tc1.md)
-- **gpt-oss-120b on an L40S.** A separate QLoRA experiment kept native MXFP4 weights in host RAM and peaked at **9.82 GB** of GPU memory. All 144 frozen expert tensors stayed byte-identical. [Experiment](https://github.com/pjordanandrsn/grouped-nf4-gemm/blob/v0.52.0/docs/mxfp4/RESULTS-mxfp4-train.md)
+- **gpt-oss-120b on an L40S.** A separate QLoRA experiment peaked at **9.82 GB** of GPU memory. The full model needed more memory. Its native MXFP4 expert weights streamed from host RAM. All 144 frozen expert tensors stayed byte-identical. [Experiment](https://github.com/pjordanandrsn/grouped-nf4-gemm/blob/v0.52.0/docs/mxfp4/RESULTS-mxfp4-train.md)
 
 ## GPU time and elapsed time
 
 In [matched Qwen3-30B-A3B QLoRA runs](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/README.md#what-is-measured) on an RTX 5090, Unsloth used **1.953×** as much GPU kernel time per training step as experts4bit-qlora (e4b). The wall-time ratio was **2.803×** on an AMD EPYC 7713 host. Held-out loss was comparable. Unsloth used less peak GPU memory (24.27 GB vs 26.16 GB).
 
-The October test used 2,048 tokens, micro-batch 2 and four accumulation steps. Both frameworks used the same fp32 adapters, initialization, tokens and software stack. The ratios compare medians of two runs per framework. On a different host with packed 4,096-token rows, the kernel-time ratio was **1.161×** and the wall-time ratio was **1.472×**. [How the timings were corrected](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/bench/tc1/am81-rederive/REDERIVE-REPORT.md) · [Research notes](https://cerinamroth.com/research/)
+The October test used 2,048 tokens, micro-batch 2 and four accumulation steps. Both frameworks used the same fp32 adapters, initialization, tokens and software stack. The ratios compare medians of two runs per framework. Elapsed time depends on the host. With packed 4,096-token rows on a different host, the kernel-time ratio was **1.161×** and the wall-time ratio was **1.472×**. [How the timings were corrected](https://github.com/pjordanandrsn/experts4bit-qlora/blob/v0.60.0/bench/tc1/am81-rederive/REDERIVE-REPORT.md) · [Research notes](https://cerinamroth.com/research/)
 
 ## Fixes merged upstream
 
